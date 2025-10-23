@@ -6,6 +6,8 @@ Versión 0.1.0
 import tkinter as tk
 from tkinter import ttk
 
+import time
+
 class FerreteriaApp:
     def __init__(self, ventana):
         self.ventana = ventana
@@ -17,6 +19,9 @@ class FerreteriaApp:
 
         # Crear la barra de menú
         self.crear_menu()
+
+        # Crear barra de estado con reloj
+        self.crear_barra_estado()
 
 
     def crear_menu(self):
@@ -49,6 +54,46 @@ class FerreteriaApp:
         menu_ayuda = tk.Menu(barra_menu, tearoff=0)
         barra_menu.add_cascade(label='Ayuda', menu=menu_ayuda)
         menu_ayuda.add_command(label='Acerca de')
+
+
+    def crear_barra_estado(self):
+        # Crea una barra de estado con reloj
+        # Frame para la barra de estado
+        self.barra_estado = tk.Frame(self.ventana, bg='#2c3e50', height=30)
+        self.barra_estado.pack(side=tk.BOTTOM, fill=tk.X)
+
+        self.etiqueta_reloj = tk.Label(
+            self.barra_estado,
+            font=('Arial', 10),
+            bg='#2c3e50',
+            fg='white',
+            padx=10
+        )
+        
+        self.etiqueta_reloj.pack(side=tk.RIGHT)
+
+        # Etiqueta para información general
+        self.etiqueta_info = tk.Label(
+            self.barra_estado,
+            text='Sistema de Control de Stock',
+            font=('Arial', 10),
+            bg='#2c3e50',
+            fg='white',
+            padx=10
+        )
+    
+        self.etiqueta_info.pack(side=tk.LEFT)
+    
+        # Iniciar actualización del reloj
+        self.actualizar_reloj()
+
+
+    def actualizar_reloj(self):
+        # Actualiza el reloj cada segundo
+        tiempo_actual = time.strftime('%H:%M:%S - %d/%m/%Y')
+        self.etiqueta_reloj.config(text=tiempo_actual)
+        # Llamar a esta función cada 1000ms (1 segundo)
+        self.ventana.after(1000, self.actualizar_reloj)
 
 
     def ejecutar(self):
