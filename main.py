@@ -20,6 +20,9 @@ class FerreteriaApp:
         # Crear la barra de menú
         self.crear_menu()
 
+        # Crear área principal con tabla
+        self.crear_area_principal()
+
         # Crear barra de estado con reloj
         self.crear_barra_estado()
 
@@ -94,6 +97,63 @@ class FerreteriaApp:
         self.etiqueta_reloj.config(text=tiempo_actual)
         # Llamar a esta función cada 1000ms (1 segundo)
         self.ventana.after(1000, self.actualizar_reloj)
+
+
+    def crear_area_principal(self):
+        # Área principal para mostrar contenido
+        self.frame_principal = tk.Frame(self.ventana, bg="#f0f0f0")
+        self.frame_principal.pack(expand=True, fill=tk.BOTH, padx=10, pady=10)
+
+        # Titulo
+        titulo = tk.Label(
+            self.frame_principal,
+            text="Inventario de Productos",
+            font=("Arial", 16, "bold"),
+            bg="#f0f0f0",
+            fg="#2c3e50"
+        )
+        titulo.pack(pady=(0,10))
+
+        # Frame para la tabla con scrollbar
+        frame_tabla = tk.Frame(self.frame_principal)
+        frame_tabla.pack(fill=tk.BOTH, expand=True)
+    
+        # Scrollbar vertical
+        scrollbar_y = tk.Scrollbar(frame_tabla)
+        scrollbar_y.pack(side=tk.RIGHT, fill=tk.Y)
+    
+        # Scrollbar horizontal
+        scrollbar_x = tk.Scrollbar(frame_tabla, orient=tk.HORIZONTAL)
+        scrollbar_x.pack(side=tk.BOTTOM, fill=tk.X)
+    
+        # Treeview para mostrar productos
+        self.tabla_productos = ttk.Treeview(
+            frame_tabla,
+            columns=('codigo', 'nombre', 'categoria', 'stock', 'precio'),
+            show='headings',
+            yscrollcommand=scrollbar_y.set,
+            xscrollcommand=scrollbar_x.set
+        )
+
+        # Configurar columnas
+        self.tabla_productos.heading('codigo', text='Código')
+        self.tabla_productos.heading('nombre', text='Nombre')
+        self.tabla_productos.heading('categoria', text='Categoría')
+        self.tabla_productos.heading('stock', text='Stock')
+        self.tabla_productos.heading('precio', text='Precio')
+        
+        # Configurar ancho de columnas
+        self.tabla_productos.column('codigo', width=80)
+        self.tabla_productos.column('nombre', width=200)
+        self.tabla_productos.column('categoria', width=120)
+        self.tabla_productos.column('stock', width=80)
+        self.tabla_productos.column('precio', width=100)
+        
+        self.tabla_productos.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        
+        # Configurar scrollbars
+        scrollbar_y.config(command=self.tabla_productos.yview)
+        scrollbar_x.config(command=self.tabla_productos.xview)
 
 
     def ejecutar(self):
