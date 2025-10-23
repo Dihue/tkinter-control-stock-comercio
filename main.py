@@ -100,32 +100,40 @@ class FerreteriaApp:
 
 
     def crear_area_principal(self):
-        # Área principal para mostrar contenido
-        self.frame_principal = tk.Frame(self.ventana, bg="#f0f0f0")
-        self.frame_principal.pack(expand=True, fill=tk.BOTH, padx=10, pady=10)
-
-        # Titulo
+        """Crea el área principal con la tabla de productos y panel lateral"""
+        # Frame contenedor principal
+        self.frame_principal = tk.Frame(self.ventana, bg='#f0f0f0')
+        self.frame_principal.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+        
+        # PANEL LATERAL IZQUIERDO
+        self.crear_panel_lateral()
+        
+        # ÁREA DE TABLA (DERECHA)
+        frame_derecha = tk.Frame(self.frame_principal, bg='#f0f0f0')
+        frame_derecha.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=(10, 0))
+        
+        # Título
         titulo = tk.Label(
-            self.frame_principal,
-            text="Inventario de Productos",
-            font=("Arial", 16, "bold"),
-            bg="#f0f0f0",
-            fg="#2c3e50"
+            frame_derecha,
+            text='Inventario de Productos',
+            font=('Arial', 16, 'bold'),
+            bg='#f0f0f0',
+            fg='#2c3e50'
         )
-        titulo.pack(pady=(0,10))
-
+        titulo.pack(pady=(0, 10))
+        
         # Frame para la tabla con scrollbar
-        frame_tabla = tk.Frame(self.frame_principal)
+        frame_tabla = tk.Frame(frame_derecha)
         frame_tabla.pack(fill=tk.BOTH, expand=True)
-    
+        
         # Scrollbar vertical
         scrollbar_y = tk.Scrollbar(frame_tabla)
         scrollbar_y.pack(side=tk.RIGHT, fill=tk.Y)
-    
+        
         # Scrollbar horizontal
         scrollbar_x = tk.Scrollbar(frame_tabla, orient=tk.HORIZONTAL)
         scrollbar_x.pack(side=tk.BOTTOM, fill=tk.X)
-    
+        
         # Treeview para mostrar productos
         self.tabla_productos = ttk.Treeview(
             frame_tabla,
@@ -134,6 +142,9 @@ class FerreteriaApp:
             yscrollcommand=scrollbar_y.set,
             xscrollcommand=scrollbar_x.set
         )
+        
+        # Vincular evento de selección
+        self.tabla_productos.bind('<<TreeviewSelect>>', self.cargar_producto_seleccionado)
 
         # Configurar columnas
         self.tabla_productos.heading('codigo', text='Código')
@@ -154,6 +165,211 @@ class FerreteriaApp:
         # Configurar scrollbars
         scrollbar_y.config(command=self.tabla_productos.yview)
         scrollbar_x.config(command=self.tabla_productos.xview)
+
+
+    def crear_panel_lateral(self):
+        """Crea el panel lateral para gestión de productos"""
+        # Frame del panel lateral
+        panel = tk.Frame(self.frame_principal, bg='white', width=280, relief=tk.RAISED, bd=2)
+        panel.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10))
+        panel.pack_propagate(False)  # Mantener el ancho fijo
+        
+        # Título del panel
+        titulo_panel = tk.Label(
+            panel,
+            text='Gestión de Productos',
+            font=('Arial', 12, 'bold'),
+            bg='#3498db',
+            fg='white',
+            pady=10
+        )
+        titulo_panel.pack(fill=tk.X)
+        
+        # Frame para los campos de entrada
+        frame_campos = tk.Frame(panel, bg='white', padx=10, pady=10)
+        frame_campos.pack(fill=tk.BOTH, expand=True)
+        
+        # Campo: Código
+        tk.Label(frame_campos, text='Código:', bg='white', font=('Arial', 9, 'bold')).pack(anchor='w')
+        self.entrada_codigo = tk.Entry(frame_campos, font=('Arial', 10))
+        self.entrada_codigo.pack(fill=tk.X, pady=(0, 10))
+        
+        # Campo: Nombre
+        tk.Label(frame_campos, text='Nombre:', bg='white', font=('Arial', 9, 'bold')).pack(anchor='w')
+        self.entrada_nombre = tk.Entry(frame_campos, font=('Arial', 10))
+        self.entrada_nombre.pack(fill=tk.X, pady=(0, 10))
+        
+        # Campo: Categoría
+        tk.Label(frame_campos, text='Categoría:', bg='white', font=('Arial', 9, 'bold')).pack(anchor='w')
+        self.entrada_categoria = ttk.Combobox(
+            frame_campos,
+            font=('Arial', 10),
+            values=['Herramientas', 'Electricidad', 'Plomería', 'Pintura', 'Construcción', 'Otros'],
+            state='readonly'
+        )
+        self.entrada_categoria.pack(fill=tk.X, pady=(0, 10))
+        
+        # Campo: Stock
+        tk.Label(frame_campos, text='Stock:', bg='white', font=('Arial', 9, 'bold')).pack(anchor='w')
+        self.entrada_stock = tk.Entry(frame_campos, font=('Arial', 10))
+        self.entrada_stock.pack(fill=tk.X, pady=(0, 10))
+        
+        # Campo: Precio
+        tk.Label(frame_campos, text='Precio:', bg='white', font=('Arial', 9, 'bold')).pack(anchor='w')
+        self.entrada_precio = tk.Entry(frame_campos, font=('Arial', 10))
+        self.entrada_precio.pack(fill=tk.X, pady=(0, 10))
+        
+        # Frame para botones
+        frame_botones = tk.Frame(frame_campos, bg='white')
+        frame_botones.pack(fill=tk.X, pady=(10, 0))
+        
+        # Botón Agregar
+        self.boton_agregar = tk.Button(
+            frame_botones,
+            text='Agregar',
+            command=self.agregar_producto,
+            bg='#27ae60',
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            cursor='hand2',
+            relief=tk.FLAT,
+            padx=10,
+            pady=5
+        )
+        self.boton_agregar.pack(fill=tk.X, pady=(0, 5))
+        
+        # Botón Modificar
+        self.boton_modificar = tk.Button(
+            frame_botones,
+            text='Modificar',
+            command=self.modificar_producto,
+            bg='#f39c12',
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            cursor='hand2',
+            relief=tk.FLAT,
+            padx=10,
+            pady=5
+        )
+        self.boton_modificar.pack(fill=tk.X, pady=(0, 5))
+        
+        # Botón Eliminar
+        self.boton_eliminar = tk.Button(
+            frame_botones,
+            text='Eliminar',
+            command=self.eliminar_producto,
+            bg='#e74c3c',
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            cursor='hand2',
+            relief=tk.FLAT,
+            padx=10,
+            pady=5
+        )
+        self.boton_eliminar.pack(fill=tk.X, pady=(0, 5))
+        
+        # Botón Limpiar
+        self.boton_limpiar = tk.Button(
+            frame_botones,
+            text='Limpiar Campos',
+            command=self.limpiar_campos,
+            bg='#95a5a6',
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            cursor='hand2',
+            relief=tk.FLAT,
+            padx=10,
+            pady=5
+        )
+        self.boton_limpiar.pack(fill=tk.X)
+
+
+    def agregar_producto(self):
+        """Agrega un producto a la tabla"""
+        codigo = self.entrada_codigo.get()
+        nombre = self.entrada_nombre.get()
+        categoria = self.entrada_categoria.get()
+        stock = self.entrada_stock.get()
+        precio = self.entrada_precio.get()
+        
+        # Validación básica
+        if not codigo or not nombre or not categoria or not stock or not precio:
+            self.actualizar_info_barra('Error: Todos los campos son obligatorios')
+            return
+        
+        # Insertar en la tabla
+        self.tabla_productos.insert('', tk.END, values=(codigo, nombre, categoria, stock, precio))
+        
+        # Limpiar campos
+        self.limpiar_campos()
+        self.actualizar_info_barra(f'Producto "{nombre}" agregado correctamente')
+
+
+    def modificar_producto(self):
+        """Modifica el producto seleccionado"""
+        seleccion = self.tabla_productos.selection()
+        if not seleccion:
+            self.actualizar_info_barra('Error: Selecciona un producto para modificar')
+            return
+        
+        # Obtener valores de los campos
+        codigo = self.entrada_codigo.get()
+        nombre = self.entrada_nombre.get()
+        categoria = self.entrada_categoria.get()
+        stock = self.entrada_stock.get()
+        precio = self.entrada_precio.get()
+        
+        # Actualizar en la tabla
+        self.tabla_productos.item(seleccion[0], values=(codigo, nombre, categoria, stock, precio))
+        self.limpiar_campos()
+        self.actualizar_info_barra(f'Producto "{nombre}" modificado correctamente')
+
+
+    def eliminar_producto(self):
+        """Elimina el producto seleccionado"""
+        seleccion = self.tabla_productos.selection()
+        if not seleccion:
+            self.actualizar_info_barra('Error: Selecciona un producto para eliminar')
+            return
+        
+        # Obtener nombre antes de eliminar
+        item = self.tabla_productos.item(seleccion[0])
+        nombre = item['values'][1]
+        
+        # Eliminar de la tabla
+        self.tabla_productos.delete(seleccion[0])
+        self.limpiar_campos()
+        self.actualizar_info_barra(f'Producto "{nombre}" eliminado correctamente')
+
+
+    def limpiar_campos(self):
+        """Limpia todos los campos de entrada"""
+        self.entrada_codigo.delete(0, tk.END)
+        self.entrada_nombre.delete(0, tk.END)
+        self.entrada_categoria.set('')
+        self.entrada_stock.delete(0, tk.END)
+        self.entrada_precio.delete(0, tk.END)
+
+
+    def actualizar_info_barra(self, mensaje):
+        """Actualiza el mensaje en la barra de estado"""
+        self.etiqueta_info.config(text=mensaje)
+
+
+    def cargar_producto_seleccionado(self, event):
+        """Carga los datos del producto seleccionado en los campos"""
+        seleccion = self.tabla_productos.selection()
+        if seleccion:
+            item = self.tabla_productos.item(seleccion[0])
+            valores = item['values']
+            
+            # Limpiar y cargar campos
+            self.limpiar_campos()
+            self.entrada_codigo.insert(0, valores[0])
+            self.entrada_nombre.insert(0, valores[1])
+            self.entrada_categoria.set(valores[2])
+            self.entrada_stock.insert(0, valores[3])
+            self.entrada_precio.insert(0, valores[4])
 
 
     def ejecutar(self):
