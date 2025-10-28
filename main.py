@@ -249,8 +249,8 @@ class FerreteriaApp:
         self.tabla_productos.column('precio', width=100, anchor='e')
 
         # Configurar colores alternados para las filas
-        self.tabla_productos.tag_configure('oddrow', background='#f9f9f9')
-        self.tabla_productos.tag_configure('evenrow', background='white')
+        self.tabla_productos.tag_configure('oddrow', background='#f8f9fa')
+        self.tabla_productos.tag_configure('evenrow', background='#e9ecef')
         
         self.tabla_productos.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         
@@ -496,7 +496,7 @@ class FerreteriaApp:
             precio = producto[5]
             
             # Formatear precio con signo $
-            precio_formateado = f'$ {precio:,.2f}'
+            precio_formateado = self.formatear_precio(precio)
             
             # Determinar tag para color alternado
             tag = 'evenrow' if index % 2 == 0 else 'oddrow'
@@ -570,7 +570,7 @@ class FerreteriaApp:
             precio = producto[5]
             
             # Formatear precio
-            precio_formateado = f'$ {precio:,.2f}'
+            precio_formateado = self.formatear_precio(precio)
             
             # Color alternado
             tag = 'evenrow' if index % 2 == 0 else 'oddrow'
@@ -599,6 +599,13 @@ class FerreteriaApp:
         self.entrada_busqueda.delete(0, tk.END)
         self.etiqueta_resultados.config(text='')
         self.cargar_productos()
+
+
+    def formatear_precio(self, precio):
+        """Formatea precio con separador de miles (.) y decimales (,)"""
+        precio_str = f'{precio:,.2f}'
+        # Invertir separadores: . para miles, , para decimales
+        return f'$ {precio_str}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
     def actualizar_info_barra(self, mensaje):
