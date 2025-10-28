@@ -54,7 +54,7 @@ class Database:
                 cursor.execute('''
                     INSERT INTO productos (codigo, nombre, categoria, stock, precio)
                     VALUES (?, ?, ?, ?, ?)
-                ''', (codigo, nombre, categoria, stock, precio))
+                ''', (str(codigo), nombre, categoria, int(stock), float(precio)))  # <-- str(codigo)
                 conn.commit()
                 conn.close()
                 return True
@@ -74,7 +74,8 @@ class Database:
         if conn:
             try:
                 cursor = conn.cursor()
-                cursor.execute('SELECT codigo, nombre, categoria, stock, precio FROM productos ORDER BY nombre')
+                # Agregar 'id' a la consulta
+                cursor.execute('SELECT id, codigo, nombre, categoria, stock, precio FROM productos ORDER BY nombre')
                 productos = cursor.fetchall()
                 conn.close()
                 return productos
@@ -82,39 +83,58 @@ class Database:
                 messagebox.showerror('Error', f'Error al obtener productos: {e}')
                 conn.close()
                 return []
-    
 
-    def actualizar_producto(self, codigo, nombre, categoria, stock, precio):
-        """Actualiza un producto existente"""
+
+    def actualizar_producto(self, id_producto, codigo_nuevo, nombre, categoria, stock, precio):
+        """Actualiza un producto existente usando su ID"""
         conn = self.conectar()
         if conn:
             try:
                 cursor = conn.cursor()
+                codigo_nuevo = str(codigo_nuevo)
+                
+                # Verificar que el código no exista en OTRO producto
+                cursor.execute('SELECT id FROM productos WHERE codigo = ? AND id != ?', (codigo_nuevo, id_producto))
+                if cursor.fetchone():
+                    messagebox.showerror('Error', f'El código "{codigo_nuevo}" ya existe')
+                    conn.close()
+                    return False
+                
                 cursor.execute('''
                     UPDATE productos 
-                    SET nombre = ?, categoria = ?, stock = ?, precio = ?
-                    WHERE codigo = ?
-                ''', (nombre, categoria, stock, precio, codigo))
+                    SET codigo = ?, nombre = ?, categoria = ?, stock = ?, precio = ?
+                    WHERE id = ?
+                ''', (codigo_nuevo, nombre, categoria, int(stock), float(precio), id_producto))
+                
+                filas_afectadas = cursor.rowcount
+                print(f"Filas afectadas: {filas_afectadas}")
+                
                 conn.commit()
                 conn.close()
                 return True
             except sqlite3.Error as e:
+                print(f"ERROR SQL: {e}")
                 messagebox.showerror('Error', f'Error al actualizar: {e}')
                 conn.close()
                 return False
-    
 
-    def eliminar_producto(self, codigo):
-        """Elimina un producto"""
+
+    def eliminar_producto(self, id_producto):
+        """Elimina un producto usando su ID"""
         conn = self.conectar()
         if conn:
             try:
-                cursor = conn.cursor()
-                cursor.execute('DELETE FROM productos WHERE codigo = ?', (codigo,))
+                cursor = conn.cursor()                
+                cursor.execute('DELETE FROM productos WHERE id = ?', (id_producto,))
+                
+                filas_afectadas = cursor.rowcount
+                print(f"Filas eliminadas: {filas_afectadas}")
+                
                 conn.commit()
                 conn.close()
                 return True
             except sqlite3.Error as e:
+                print(f"ERROR SQL: {e}")
                 messagebox.showerror('Error', f'Error al eliminar: {e}')
                 conn.close()
                 return False

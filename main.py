@@ -4,7 +4,8 @@ Versión 0.1.0
 """
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, messagebox
+from database import Database
 
 import time
 
@@ -17,6 +18,9 @@ class FerreteriaApp:
         # Configuración del estilo
         self.ventana.config(bg="#f0f0f0")
 
+        # Inicializar base de datos
+        self.db = Database()
+
         # Crear la barra de menú
         self.crear_menu()
 
@@ -25,6 +29,9 @@ class FerreteriaApp:
 
         # Crear barra de estado con reloj
         self.crear_barra_estado()
+
+        # Cargar productos desde la base de datos
+        self.cargar_productos()
 
 
     def crear_menu(self):
@@ -285,75 +292,123 @@ class FerreteriaApp:
 
 
     def agregar_producto(self):
-        """Agrega un producto a la tabla"""
-        codigo = self.entrada_codigo.get()
-        nombre = self.entrada_nombre.get()
+        """Agrega un producto a la tabla y base de datos"""
+        codigo = self.entrada_codigo.get().strip()
+        nombre = self.entrada_nombre.get().strip()
         categoria = self.entrada_categoria.get()
-        stock = self.entrada_stock.get()
-        precio = self.entrada_precio.get()
+        stock = self.entrada_stock.get().strip()
+        precio = self.entrada_precio.get().strip()
         
         # Validación básica
         if not codigo or not nombre or not categoria or not stock or not precio:
-            self.actualizar_info_barra('Error: Todos los campos son obligatorios')
+            messagebox.showwarning('Campos vacíos', 'Todos los campos son obligatorios')
             return
         
-        # Insertar en la tabla
-        self.tabla_productos.insert('', tk.END, values=(codigo, nombre, categoria, stock, precio))
+        # Validar que stock y precio sean números
+        try:
+            stock = int(stock)
+            precio = float(precio)
+        except ValueError:
+            messagebox.showerror('Error', 'Stock debe ser un número entero y Precio un número decimal')
+            return
         
-        # Limpiar campos
-        self.limpiar_campos()
-        self.actualizar_info_barra(f'Producto "{nombre}" agregado correctamente')
+        # Insertar en la base de datos
+        if self.db.insertar_producto(codigo, nombre, categoria, stock, precio):
+            # Recargar productos
+            self.cargar_productos()
+            # Limpiar campos
+            self.limpiar_campos()
+            self.actualizar_info_barra(f'Producto "{nombre}" agregado correctamente')
 
 
     def modificar_producto(self):
-        """Modifica el producto seleccionado"""
+        """Modifica el producto seleccionado en la tabla y base de datos"""
+        # Primero verificar que haya algo seleccionado
         seleccion = self.tabla_productos.selection()
+        
         if not seleccion:
-            self.actualizar_info_barra('Error: Selecciona un producto para modificar')
+            messagebox.showwarning('Sin selección', 'Selecciona un producto para modificar')
             return
         
-        # Obtener valores de los campos
-        codigo = self.entrada_codigo.get()
-        nombre = self.entrada_nombre.get()
-        categoria = self.entrada_categoria.get()
-        stock = self.entrada_stock.get()
-        precio = self.entrada_precio.get()
+        # El ID del item es el ID de la base de datos
+        id_producto = int(seleccion[0])
         
-        # Actualizar en la tabla
-        self.tabla_productos.item(seleccion[0], values=(codigo, nombre, categoria, stock, precio))
-        self.limpiar_campos()
-        self.actualizar_info_barra(f'Producto "{nombre}" modificado correctamente')
+        # Obtener valores de los campos (pueden haber sido editados)
+        codigo_nuevo = self.entrada_codigo.get().strip()
+        nombre = self.entrada_nombre.get().strip()
+        categoria = self.entrada_categoria.get()
+        stock = self.entrada_stock.get().strip()
+        precio = self.entrada_precio.get().strip()
+        
+        # Validación básica
+        if not codigo_nuevo or not nombre or not categoria or not stock or not precio:
+            messagebox.showwarning('Campos vacíos', 'Todos los campos son obligatorios')
+            return
+        
+        # Validar que stock y precio sean números
+        try:
+            stock = int(stock)
+            precio = float(precio)
+        except ValueError:
+            messagebox.showerror('Error', 'Stock debe ser un número entero y Precio un número decimal')
+            return
+        
+        # Actualizar en la base de datos usando el ID
+        if self.db.actualizar_producto(id_producto, codigo_nuevo, nombre, categoria, stock, precio):
+            # Recargar productos
+            self.cargar_productos()
+            self.limpiar_campos()
+            self.actualizar_info_barra(f'Producto "{nombre}" modificado correctamente')
 
 
     def eliminar_producto(self):
-        """Elimina el producto seleccionado"""
+        """Elimina el producto seleccionado de la tabla y base de datos"""
         seleccion = self.tabla_productos.selection()
+        
         if not seleccion:
-            self.actualizar_info_barra('Error: Selecciona un producto para eliminar')
+            messagebox.showwarning('Sin selección', 'Selecciona un producto para eliminar')
             return
         
-        # Obtener nombre antes de eliminar
-        item = self.tabla_productos.item(seleccion[0])
-        nombre = item['values'][1]
+        # El ID del item es el ID de la base de datos
+        id_producto = int(seleccion[0])
         
-        # Eliminar de la tabla
-        self.tabla_productos.delete(seleccion[0])
-        self.limpiar_campos()
-        self.actualizar_info_barra(f'Producto "{nombre}" eliminado correctamente')
+        # Obtener datos del producto para mostrar en el mensaje
+        item = self.tabla_productos.item(seleccion[0])
+        nombre = item['values'][1]  # El nombre ahora está en la posición 1 (después del código)
+        
+        # Confirmar eliminación
+        respuesta = messagebox.askyesno(
+            'Confirmar eliminación',
+            f'¿Estás seguro de eliminar el producto "{nombre}"?'
+        )
+        
+        if respuesta:
+            # Eliminar de la base de datos usando el ID
+            if self.db.eliminar_producto(id_producto):
+                # Recargar productos
+                self.cargar_productos()
+                self.limpiar_campos()
+                self.actualizar_info_barra(f'Producto "{nombre}" eliminado correctamente')
 
 
-    def limpiar_campos(self):
-        """Limpia todos los campos de entrada"""
-        self.entrada_codigo.delete(0, tk.END)
-        self.entrada_nombre.delete(0, tk.END)
-        self.entrada_categoria.set('')
-        self.entrada_stock.delete(0, tk.END)
-        self.entrada_precio.delete(0, tk.END)
-
-
-    def actualizar_info_barra(self, mensaje):
-        """Actualiza el mensaje en la barra de estado"""
-        self.etiqueta_info.config(text=mensaje)
+    def cargar_productos(self):
+        """Carga todos los productos desde la base de datos"""
+        # Limpiar tabla
+        for item in self.tabla_productos.get_children():
+            self.tabla_productos.delete(item)
+        
+        # Obtener productos de la base de datos
+        productos = self.db.obtener_productos()
+        
+        # Insertar en la tabla
+        for producto in productos:
+            # producto[0] es el ID, producto[1:] son código, nombre, categoria, stock, precio
+            # Usar el ID de la BD como identificador del item
+            self.tabla_productos.insert('', tk.END, iid=str(producto[0]), values=producto[1:])
+        
+        # Actualizar contador
+        total = len(productos)
+        self.actualizar_info_barra(f'Total de productos: {total}')
 
 
     def cargar_producto_seleccionado(self, event):
@@ -370,6 +425,20 @@ class FerreteriaApp:
             self.entrada_categoria.set(valores[2])
             self.entrada_stock.insert(0, valores[3])
             self.entrada_precio.insert(0, valores[4])
+
+
+    def limpiar_campos(self):
+        """Limpia todos los campos de entrada"""
+        self.entrada_codigo.delete(0, tk.END)
+        self.entrada_nombre.delete(0, tk.END)
+        self.entrada_categoria.set('')
+        self.entrada_stock.delete(0, tk.END)
+        self.entrada_precio.delete(0, tk.END)
+
+
+    def actualizar_info_barra(self, mensaje):
+        """Actualiza el mensaje en la barra de estado"""
+        self.etiqueta_info.config(text=mensaje)
 
 
     def ejecutar(self):
