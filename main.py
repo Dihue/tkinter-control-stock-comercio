@@ -12,26 +12,58 @@ import time
 class FerreteriaApp:
     def __init__(self, ventana):
         self.ventana = ventana
-        self.ventana.title("Sistema de Control de Stock - Ferretería")
-        self.ventana.geometry("800x600")
-
-        # Configuración del estilo
-        self.ventana.config(bg="#f0f0f0")
-
+        self.ventana.title('Control de Stock - Ferretería')
+        self.ventana.geometry('800x600')
+        
+        # Configurar el estilo
+        self.ventana.config(bg='#f0f0f0')
+        
         # Inicializar base de datos
         self.db = Database()
-
-        # Crear la barra de menú
+        
+        # Configurar estilos visuales
+        self.configurar_estilos()
+        
+        # Crear menú
         self.crear_menu()
-
+        
         # Crear área principal con tabla
         self.crear_area_principal()
-
+        
         # Crear barra de estado con reloj
         self.crear_barra_estado()
-
+        
         # Cargar productos desde la base de datos
         self.cargar_productos()
+
+
+    def configurar_estilos(self):
+        """Configura los estilos visuales de la aplicación"""
+        style = ttk.Style()
+        
+        # Configurar estilo del Treeview
+        style.theme_use('clam')  # Tema base
+        
+        # Estilo para el Treeview
+        style.configure('Treeview',
+                        background='white',
+                        foreground='black',
+                        rowheight=25,
+                        fieldbackground='white',
+                        borderwidth=1,
+                        relief='solid')
+        
+        # Estilo para las cabeceras
+        style.configure('Treeview.Heading',
+                        background='#3498db',
+                        foreground='white',
+                        font=('Arial', 10, 'bold'),
+                        borderwidth=1,
+                        relief='raised')
+        
+        # Cambiar color al pasar el mouse
+        style.map('Treeview.Heading',
+                background=[('active', '#2980b9')])
 
 
     def crear_menu(self):
@@ -130,7 +162,7 @@ class FerreteriaApp:
         titulo.pack(pady=(0, 10))
         
         # Frame para la tabla con scrollbar
-        frame_tabla = tk.Frame(frame_derecha)
+        frame_tabla = tk.Frame(frame_derecha, relief=tk.SUNKEN, bd=2)
         frame_tabla.pack(fill=tk.BOTH, expand=True)
         
         # Scrollbar vertical
@@ -149,6 +181,9 @@ class FerreteriaApp:
             yscrollcommand=scrollbar_y.set,
             xscrollcommand=scrollbar_x.set
         )
+
+        # Configurar para mostrar líneas de cuadrícula
+        self.tabla_productos.configure(style='Treeview')
         
         # Vincular evento de selección
         self.tabla_productos.bind('<<TreeviewSelect>>', self.cargar_producto_seleccionado)
@@ -160,12 +195,16 @@ class FerreteriaApp:
         self.tabla_productos.heading('stock', text='Stock')
         self.tabla_productos.heading('precio', text='Precio')
         
-        # Configurar ancho de columnas
-        self.tabla_productos.column('codigo', width=80)
-        self.tabla_productos.column('nombre', width=200)
-        self.tabla_productos.column('categoria', width=120)
-        self.tabla_productos.column('stock', width=80)
-        self.tabla_productos.column('precio', width=100)
+        # Configurar ancho y alineación de columnas
+        self.tabla_productos.column('codigo', width=80, anchor='center')
+        self.tabla_productos.column('nombre', width=200, anchor='w')
+        self.tabla_productos.column('categoria', width=120, anchor='center')
+        self.tabla_productos.column('stock', width=80, anchor='center')
+        self.tabla_productos.column('precio', width=100, anchor='e')
+
+        # Configurar colores alternados para las filas
+        self.tabla_productos.tag_configure('oddrow', background='#f9f9f9')
+        self.tabla_productos.tag_configure('evenrow', background='white')
         
         self.tabla_productos.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         
@@ -400,11 +439,30 @@ class FerreteriaApp:
         # Obtener productos de la base de datos
         productos = self.db.obtener_productos()
         
-        # Insertar en la tabla
-        for producto in productos:
-            # producto[0] es el ID, producto[1:] son código, nombre, categoria, stock, precio
-            # Usar el ID de la BD como identificador del item
-            self.tabla_productos.insert('', tk.END, iid=str(producto[0]), values=producto[1:])
+        # Insertar en la tabla con formato
+        for index, producto in enumerate(productos):
+            # producto = (id, codigo, nombre, categoria, stock, precio)
+            id_producto = producto[0]
+            codigo = producto[1]
+            nombre = producto[2]
+            categoria = producto[3]
+            stock = producto[4]
+            precio = producto[5]
+            
+            # Formatear precio con signo $
+            precio_formateado = f'$ {precio:,.2f}'
+            
+            # Determinar tag para color alternado
+            tag = 'evenrow' if index % 2 == 0 else 'oddrow'
+            
+            # Insertar con formato
+            self.tabla_productos.insert(
+                '', 
+                tk.END, 
+                iid=str(id_producto), 
+                values=(codigo, nombre, categoria, stock, precio_formateado),
+                tags=(tag,)
+            )
         
         # Actualizar contador
         total = len(productos)
@@ -424,7 +482,10 @@ class FerreteriaApp:
             self.entrada_nombre.insert(0, valores[1])
             self.entrada_categoria.set(valores[2])
             self.entrada_stock.insert(0, valores[3])
-            self.entrada_precio.insert(0, valores[4])
+            
+            # Limpiar el formato del precio (quitar $ y espacios)
+            precio_limpio = str(valores[4]).replace('$', '').replace(',', '').strip()
+            self.entrada_precio.insert(0, precio_limpio)
 
 
     def limpiar_campos(self):
