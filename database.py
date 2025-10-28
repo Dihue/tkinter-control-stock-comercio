@@ -127,9 +127,6 @@ class Database:
                 cursor = conn.cursor()                
                 cursor.execute('DELETE FROM productos WHERE id = ?', (id_producto,))
                 
-                filas_afectadas = cursor.rowcount
-                print(f"Filas eliminadas: {filas_afectadas}")
-                
                 conn.commit()
                 conn.close()
                 return True
@@ -138,7 +135,7 @@ class Database:
                 messagebox.showerror('Error', f'Error al eliminar: {e}')
                 conn.close()
                 return False
-    
+
 
     def buscar_productos(self, termino):
         """Busca productos por código o nombre"""
@@ -147,7 +144,7 @@ class Database:
             try:
                 cursor = conn.cursor()
                 cursor.execute('''
-                    SELECT codigo, nombre, categoria, stock, precio 
+                    SELECT id, codigo, nombre, categoria, stock, precio 
                     FROM productos 
                     WHERE codigo LIKE ? OR nombre LIKE ?
                     ORDER BY nombre

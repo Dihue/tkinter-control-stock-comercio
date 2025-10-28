@@ -48,10 +48,11 @@ class FerreteriaApp:
         style.configure('Treeview',
                         background='white',
                         foreground='black',
-                        rowheight=25,
+                        rowheight=30,
                         fieldbackground='white',
                         borderwidth=1,
-                        relief='solid')
+                        relief='solid',
+                        font=('Arial', 11))
         
         # Estilo para las cabeceras
         style.configure('Treeview.Heading',
@@ -150,7 +151,7 @@ class FerreteriaApp:
         # ÁREA DE TABLA (DERECHA)
         frame_derecha = tk.Frame(self.frame_principal, bg='#f0f0f0')
         frame_derecha.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=(10, 0))
-        
+
         # Título
         titulo = tk.Label(
             frame_derecha,
@@ -160,6 +161,51 @@ class FerreteriaApp:
             fg='#2c3e50'
         )
         titulo.pack(pady=(0, 10))
+
+        # Frame de búsqueda
+        frame_busqueda = tk.Frame(frame_derecha, bg='#f0f0f0')
+        frame_busqueda.pack(fill=tk.X, pady=(0, 10))
+
+        tk.Label(
+            frame_busqueda,
+            text='Buscar:',
+            font=('Arial', 10, 'bold'),
+            bg='#f0f0f0'
+        ).pack(side=tk.LEFT, padx=(0, 5))
+
+        self.entrada_busqueda = tk.Entry(
+            frame_busqueda,
+            font=('Arial', 10),
+            width=30
+        )
+        self.entrada_busqueda.pack(side=tk.LEFT, padx=(0, 5))
+
+        # Vincular evento de escritura para búsqueda en tiempo real
+        self.entrada_busqueda.bind('<KeyRelease>', self.buscar_productos)
+
+        boton_limpiar_busqueda = tk.Button(
+            frame_busqueda,
+            text='Limpiar',
+            command=self.limpiar_busqueda,
+            bg='#95a5a6',
+            fg='white',
+            font=('Arial', 9, 'bold'),
+            cursor='hand2',
+            relief=tk.FLAT,
+            padx=10,
+            pady=3
+        )
+        boton_limpiar_busqueda.pack(side=tk.LEFT)
+
+        # Etiqueta de resultados
+        self.etiqueta_resultados = tk.Label(
+            frame_busqueda,
+            text='',
+            font=('Arial', 9, 'italic'),
+            bg='#f0f0f0',
+            fg='#7f8c8d'
+        )
+        self.etiqueta_resultados.pack(side=tk.LEFT, padx=(10, 0))
         
         # Frame para la tabla con scrollbar
         frame_tabla = tk.Frame(frame_derecha, relief=tk.SUNKEN, bd=2)
@@ -495,6 +541,64 @@ class FerreteriaApp:
         self.entrada_categoria.set('')
         self.entrada_stock.delete(0, tk.END)
         self.entrada_precio.delete(0, tk.END)
+
+
+    def buscar_productos(self, event=None):
+        """Busca productos en tiempo real mientras se escribe"""
+        termino = self.entrada_busqueda.get().strip()
+        
+        # Si el término está vacío, mostrar todos
+        if not termino:
+            self.cargar_productos()
+            self.etiqueta_resultados.config(text='')
+            return
+        
+        # Limpiar tabla
+        for item in self.tabla_productos.get_children():
+            self.tabla_productos.delete(item)
+        
+        # Buscar en la base de datos
+        productos = self.db.buscar_productos(termino)
+        
+        # Insertar resultados con formato
+        for index, producto in enumerate(productos):
+            id_producto = producto[0]
+            codigo = producto[1]
+            nombre = producto[2]
+            categoria = producto[3]
+            stock = producto[4]
+            precio = producto[5]
+            
+            # Formatear precio
+            precio_formateado = f'$ {precio:,.2f}'
+            
+            # Color alternado
+            tag = 'evenrow' if index % 2 == 0 else 'oddrow'
+            
+            # Insertar
+            self.tabla_productos.insert(
+                '', 
+                tk.END, 
+                iid=str(id_producto), 
+                values=(codigo, nombre, categoria, stock, precio_formateado),
+                tags=(tag,)
+            )
+        
+        # Mostrar cantidad de resultados
+        total = len(productos)
+        if total == 0:
+            self.etiqueta_resultados.config(text='No se encontraron resultados')
+        elif total == 1:
+            self.etiqueta_resultados.config(text='1 resultado encontrado')
+        else:
+            self.etiqueta_resultados.config(text=f'{total} resultados encontrados')
+
+
+    def limpiar_busqueda(self):
+        """Limpia el campo de búsqueda y muestra todos los productos"""
+        self.entrada_busqueda.delete(0, tk.END)
+        self.etiqueta_resultados.config(text='')
+        self.cargar_productos()
 
 
     def actualizar_info_barra(self, mensaje):
