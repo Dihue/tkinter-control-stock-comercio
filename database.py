@@ -106,9 +106,6 @@ class Database:
                     WHERE id = ?
                 ''', (codigo_nuevo, nombre, categoria, int(stock), float(precio), id_producto))
                 
-                filas_afectadas = cursor.rowcount
-                print(f"Filas afectadas: {filas_afectadas}")
-                
                 conn.commit()
                 conn.close()
                 return True
@@ -156,8 +153,8 @@ class Database:
                 messagebox.showerror('Error', f'Error en búsqueda: {e}')
                 conn.close()
                 return []
-    
-    
+
+
     def obtener_stock_bajo(self, minimo=10):
         """Obtiene productos con stock bajo"""
         conn = self.conectar()
@@ -165,7 +162,7 @@ class Database:
             try:
                 cursor = conn.cursor()
                 cursor.execute('''
-                    SELECT codigo, nombre, categoria, stock, precio 
+                    SELECT id, codigo, nombre, categoria, stock, precio 
                     FROM productos 
                     WHERE stock <= ?
                     ORDER BY stock

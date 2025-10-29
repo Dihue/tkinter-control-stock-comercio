@@ -90,7 +90,7 @@ class FerreteriaApp:
         # Menú Reportes
         menu_reportes = tk.Menu(barra_menu, tearoff=0)
         barra_menu.add_cascade(label='Reportes', menu=menu_reportes)
-        menu_reportes.add_command(label='Stock Bajo')
+        menu_reportes.add_command(label='Stock Bajo', command=self.mostrar_stock_bajo)
         menu_reportes.add_command(label='Inventario Completo')
 
         # Menú Ayuda
@@ -606,6 +606,198 @@ class FerreteriaApp:
         precio_str = f'{precio:,.2f}'
         # Invertir separadores: . para miles, , para decimales
         return f'$ {precio_str}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+    def mostrar_stock_bajo(self):
+        """Muestra una ventana con productos de stock bajo"""
+        # Crear ventana secundaria
+        ventana_reporte = tk.Toplevel(self.ventana)
+        ventana_reporte.title('Reporte - Stock Bajo')
+        ventana_reporte.geometry('700x600')
+        ventana_reporte.config(bg='#f0f0f0')
+        
+        # Frame superior con controles
+        frame_superior = tk.Frame(ventana_reporte, bg='#f0f0f0', pady=10)
+        frame_superior.pack(fill=tk.X, padx=10)
+        
+        tk.Label(
+            frame_superior,
+            text='Reporte de Stock Bajo',
+            font=('Arial', 14, 'bold'),
+            bg='#f0f0f0',
+            fg='#2c3e50'
+        ).pack(side=tk.LEFT)
+        
+        # Frame para control de mínimo (a la derecha)
+        frame_control = tk.Frame(frame_superior, bg='#f0f0f0')
+        frame_control.pack(side=tk.RIGHT)
+        
+        tk.Label(
+            frame_control,
+            text='Stock mínimo:',
+            font=('Arial', 10),
+            bg='#f0f0f0'
+        ).pack(side=tk.LEFT, padx=(0, 5))
+        
+        entrada_minimo = tk.Entry(frame_control, font=('Arial', 10), width=10)
+        entrada_minimo.insert(0, '10')
+        entrada_minimo.pack(side=tk.LEFT)
+        
+        # Frame para la tabla
+        frame_tabla = tk.Frame(ventana_reporte)
+        frame_tabla.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 10))
+        
+        # Scrollbars
+        scrollbar_y = tk.Scrollbar(frame_tabla)
+        scrollbar_y.pack(side=tk.RIGHT, fill=tk.Y)
+        
+        scrollbar_x = tk.Scrollbar(frame_tabla, orient=tk.HORIZONTAL)
+        scrollbar_x.pack(side=tk.BOTTOM, fill=tk.X)
+        
+        # Tabla de productos con stock bajo
+        tabla_stock_bajo = ttk.Treeview(
+            frame_tabla,
+            columns=('codigo', 'nombre', 'categoria', 'stock', 'precio'),
+            show='headings',
+            yscrollcommand=scrollbar_y.set,
+            xscrollcommand=scrollbar_x.set,
+            height=15
+        )
+        
+        # Configurar columnas
+        tabla_stock_bajo.heading('codigo', text='Código')
+        tabla_stock_bajo.heading('nombre', text='Nombre')
+        tabla_stock_bajo.heading('categoria', text='Categoría')
+        tabla_stock_bajo.heading('stock', text='Stock')
+        tabla_stock_bajo.heading('precio', text='Precio')
+        
+        tabla_stock_bajo.column('codigo', width=80, anchor='center')
+        tabla_stock_bajo.column('nombre', width=200, anchor='w')
+        tabla_stock_bajo.column('categoria', width=120, anchor='center')
+        tabla_stock_bajo.column('stock', width=80, anchor='center')
+        tabla_stock_bajo.column('precio', width=100, anchor='e')
+        
+        # Configurar colores (resaltar en rojo los de stock crítico)
+        tabla_stock_bajo.tag_configure('critico', background='#ffebee', foreground='#c62828')
+        tabla_stock_bajo.tag_configure('bajo', background='#fff3e0', foreground='#e65100')
+        tabla_stock_bajo.tag_configure('normal', background='#e8f5e9', foreground='#2e7d32')
+        
+        tabla_stock_bajo.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        
+        scrollbar_y.config(command=tabla_stock_bajo.yview)
+        scrollbar_x.config(command=tabla_stock_bajo.xview)
+        
+        # Etiqueta para cuando no hay productos
+        etiqueta_vacia = tk.Label(
+            frame_tabla,
+            text='',
+            font=('Arial', 12),
+            bg='white',
+            fg='#27ae60'
+        )
+        
+        # Función para cargar datos
+        def cargar_stock_bajo():
+            # Limpiar tabla
+            for item in tabla_stock_bajo.get_children():
+                tabla_stock_bajo.delete(item)
+            
+            # Ocultar mensaje de vacío
+            etiqueta_vacia.place_forget()
+            
+            try:
+                minimo = int(entrada_minimo.get())
+            except ValueError:
+                messagebox.showerror('Error', 'Ingresa un número válido')
+                return
+            
+            # Obtener productos con stock bajo o igual al mínimo
+            productos = self.db.obtener_stock_bajo(minimo)
+            
+            if not productos:
+                etiqueta_vacia.config(text='✓ No hay productos con stock bajo o igual al mínimo especificado')
+                etiqueta_vacia.place(relx=0.5, rely=0.5, anchor='center')
+                etiqueta_resumen.config(text='Total de productos: 0')
+                return
+            
+            for producto in productos:
+                id_producto = producto[0]
+                codigo = producto[1]
+                nombre = producto[2]
+                categoria = producto[3]
+                stock = producto[4]
+                precio = producto[5]
+                
+                precio_formateado = self.formatear_precio(precio)
+                
+                # Determinar nivel de criticidad
+                if stock == 0:
+                    tag = 'critico'
+                elif stock < minimo:
+                    tag = 'bajo'
+                else:
+                    tag = 'normal'
+                
+                tabla_stock_bajo.insert(
+                    '',
+                    tk.END,
+                    values=(codigo, nombre, categoria, stock, precio_formateado),
+                    tags=(tag,)
+                )
+
+            # Mostrar resumen con desglose
+            total = len(productos)
+            criticos = sum(1 for p in productos if p[4] == 0)
+            bajos = sum(1 for p in productos if 0 < p[4] < minimo)
+            aceptables = sum(1 for p in productos if p[4] == minimo)
+
+            etiqueta_resumen.config(
+                text=f'Total: {total} productos | Críticos: {criticos} | Bajos: {bajos} | En mínimo: {aceptables}'
+            )
+
+        # Frame inferior con botones
+        frame_inferior = tk.Frame(ventana_reporte, bg='#f0f0f0', pady=10)
+        frame_inferior.pack(fill=tk.X, padx=10, side=tk.BOTTOM)
+        
+        etiqueta_resumen = tk.Label(
+            frame_inferior,
+            text='',
+            font=('Arial', 9, 'italic'),
+            bg='#f0f0f0',
+            fg='#7f8c8d'
+        )
+        etiqueta_resumen.pack(side=tk.LEFT)
+        
+        boton_actualizar = tk.Button(
+            frame_inferior,
+            text='Actualizar',
+            command=cargar_stock_bajo,
+            bg='#3498db',
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            cursor='hand2',
+            relief=tk.FLAT,
+            padx=15,
+            pady=5
+        )
+        boton_actualizar.pack(side=tk.RIGHT, padx=(5, 0))
+        
+        boton_cerrar = tk.Button(
+            frame_inferior,
+            text='Cerrar',
+            command=ventana_reporte.destroy,
+            bg='#95a5a6',
+            fg='white',
+            font=('Arial', 10, 'bold'),
+            cursor='hand2',
+            relief=tk.FLAT,
+            padx=15,
+            pady=5
+        )
+        boton_cerrar.pack(side=tk.RIGHT)
+        
+        # Cargar datos iniciales
+        cargar_stock_bajo()
 
 
     def actualizar_info_barra(self, mensaje):
