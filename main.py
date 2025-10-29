@@ -378,7 +378,7 @@ class FerreteriaApp:
 
     def agregar_producto(self):
         """Agrega un producto a la tabla y base de datos"""
-        codigo = self.entrada_codigo.get().strip()
+        codigo = self.entrada_codigo.get().strip()  # <-- Mantener como string
         nombre = self.entrada_nombre.get().strip()
         categoria = self.entrada_categoria.get()
         stock = self.entrada_stock.get().strip()
@@ -389,15 +389,22 @@ class FerreteriaApp:
             messagebox.showwarning('Campos vacíos', 'Todos los campos son obligatorios')
             return
         
-        # Validar que stock y precio sean números
+        # Validar que stock sea número entero
         try:
             stock = int(stock)
-            precio = float(precio)
         except ValueError:
-            messagebox.showerror('Error', 'Stock debe ser un número entero y Precio un número decimal')
+            messagebox.showerror('Error', 'Stock debe ser un número entero')
             return
         
-        # Insertar en la base de datos
+        # Validar y convertir precio (permitir coma como decimal)
+        try:
+            precio_limpio = precio.replace('.', '').replace(',', '.')  # Convertir formato local a formato estándar
+            precio = float(precio_limpio)
+        except ValueError:
+            messagebox.showerror('Error', 'Precio debe ser un número decimal válido')
+            return
+        
+        # Insertar en la base de datos (código se mantiene como string con ceros)
         if self.db.insertar_producto(codigo, nombre, categoria, stock, precio):
             # Recargar productos
             self.cargar_productos()
@@ -408,7 +415,6 @@ class FerreteriaApp:
 
     def modificar_producto(self):
         """Modifica el producto seleccionado en la tabla y base de datos"""
-        # Primero verificar que haya algo seleccionado
         seleccion = self.tabla_productos.selection()
         
         if not seleccion:
@@ -418,8 +424,8 @@ class FerreteriaApp:
         # El ID del item es el ID de la base de datos
         id_producto = int(seleccion[0])
         
-        # Obtener valores de los campos (pueden haber sido editados)
-        codigo_nuevo = self.entrada_codigo.get().strip()
+        # Obtener valores de los campos
+        codigo_nuevo = self.entrada_codigo.get().strip()  # <-- Mantener como string
         nombre = self.entrada_nombre.get().strip()
         categoria = self.entrada_categoria.get()
         stock = self.entrada_stock.get().strip()
@@ -430,17 +436,23 @@ class FerreteriaApp:
             messagebox.showwarning('Campos vacíos', 'Todos los campos son obligatorios')
             return
         
-        # Validar que stock y precio sean números
+        # Validar que stock sea número entero
         try:
             stock = int(stock)
-            precio = float(precio)
         except ValueError:
-            messagebox.showerror('Error', 'Stock debe ser un número entero y Precio un número decimal')
+            messagebox.showerror('Error', 'Stock debe ser un número entero')
+            return
+        
+        # Validar y convertir precio (permitir coma como decimal)
+        try:
+            precio_limpio = precio.replace('.', '').replace(',', '.')  # Convertir formato local a formato estándar
+            precio = float(precio_limpio)
+        except ValueError:
+            messagebox.showerror('Error', 'Precio debe ser un número decimal válido')
             return
         
         # Actualizar en la base de datos usando el ID
         if self.db.actualizar_producto(id_producto, codigo_nuevo, nombre, categoria, stock, precio):
-            # Recargar productos
             self.cargar_productos()
             self.limpiar_campos()
             self.actualizar_info_barra(f'Producto "{nombre}" modificado correctamente')
@@ -519,19 +531,36 @@ class FerreteriaApp:
         """Carga los datos del producto seleccionado en los campos"""
         seleccion = self.tabla_productos.selection()
         if seleccion:
-            item = self.tabla_productos.item(seleccion[0])
-            valores = item['values']
+            # Obtener el ID para buscar en la BD
+            id_producto = int(seleccion[0])
             
-            # Limpiar y cargar campos
-            self.limpiar_campos()
-            self.entrada_codigo.insert(0, valores[0])
-            self.entrada_nombre.insert(0, valores[1])
-            self.entrada_categoria.set(valores[2])
-            self.entrada_stock.insert(0, valores[3])
-            
-            # Limpiar el formato del precio (quitar $ y espacios)
-            precio_limpio = str(valores[4]).replace('$', '').replace(',', '').strip()
-            self.entrada_precio.insert(0, precio_limpio)
+            # Obtener datos directamente de la base de datos (sin formato)
+            conn = self.db.conectar()
+            if conn:
+                try:
+                    cursor = conn.cursor()
+                    cursor.execute('SELECT codigo, nombre, categoria, stock, precio FROM productos WHERE id = ?', (id_producto,))
+                    producto = cursor.fetchone()
+                    conn.close()
+                    
+                    if producto:
+                        codigo = producto[0]
+                        nombre = producto[1]
+                        categoria = producto[2]
+                        stock = producto[3]
+                        precio = producto[4]
+                        
+                        # Limpiar y cargar campos CON LOS DATOS ORIGINALES
+                        self.limpiar_campos()
+                        self.entrada_codigo.insert(0, codigo)  # Mantiene el formato original (001)
+                        self.entrada_nombre.insert(0, nombre)
+                        self.entrada_categoria.set(categoria)
+                        self.entrada_stock.insert(0, stock)
+                        self.entrada_precio.insert(0, f'{precio:.2f}'.replace('.', ','))  # Formato local pero sin $
+                except Exception as e:
+                    messagebox.showerror('Error', f'Error al cargar producto: {e}')
+                    if conn:
+                        conn.close()
 
 
     def limpiar_campos(self):
